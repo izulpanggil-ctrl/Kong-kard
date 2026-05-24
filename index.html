@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Penghitung Gaji Automatis</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --success: #27ae60;
+            --info: #2980b9;
+            --bg: #f4f7f6;
+            --warning: #f39c12;
+        }
+
+        body { font-family: sans-serif; background: var(--bg); margin: 0; padding: 10px; }
+        .container { background: white; padding: 15px; border-radius: 10px; max-width: 800px; margin: auto; box-shadow: 0 4px 10px rgba(0,0,0,0.1); position: relative; }
+        
+        h1 { font-size: 18px; text-align: center; color: var(--primary); margin-bottom: 5px; }
+        .date-display { text-align: center; font-size: 14px; color: #666; margin-bottom: 10px; font-weight: bold; }
+        .footer-label { text-align: center; font-size: 10px; font-style: italic; color: #999; margin-top: 15px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { background: var(--primary); color: white; padding: 10px; font-size: 12px; }
+        td { border-bottom: 1px solid #eee; padding: 10px; }
+
+        @media (max-width: 600px) {
+            thead { display: none; }
+            tr { display: block; border: 1px solid #ddd; margin-bottom: 10px; border-radius: 5px; padding: 5px; }
+            td { display: flex; justify-content: space-between; align-items: center; border: none; font-size: 14px; }
+            td::before { content: attr(data-label); font-weight: bold; }
+            input { width: 50% !important; text-align: right; border: 1px solid #ccc; padding: 5px; }
+        }
+
+        .summary { background: var(--primary); color: white; padding: 15px; border-radius: 8px; text-align: center; margin-top: 15px; }
+        
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; }
+        button { cursor: pointer; border: none; border-radius: 5px; padding: 12px; font-weight: bold; transition: 0.3s; }
+        
+        .btn-save { background: var(--success); color: white; grid-column: span 2; } /* Tombol Simpan */
+        .btn-open { background: var(--warning); color: white; grid-column: span 2; }
+        .btn-add { background: #34495e; color: white; grid-column: span 2; }
+        .btn-sheet { background: #3498db; color: white; }
+        .btn-img { background: #9b59b6; color: white; }
+        .btn-reset { background: #e74c3c; color: white; }
+
+        /* Kalkulator Mini */
+        #calc-container {
+            position: fixed; bottom: 80px; right: 20px; width: 200px; 
+            background: #333; border-radius: 10px; padding: 10px; 
+            display: none; box-shadow: 0 5px 15px rgba(0,0,0,0.3); z-index: 1000;
+        }
+        #calc-display { width: 100%; height: 40px; margin-bottom: 10px; text-align: right; font-size: 18px; }
+        .calc-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+        .calc-btns button { padding: 10px; font-size: 12px; background: #555; color: white; border: none; border-radius: 4px; }
+        #float-calc-trigger { position: fixed; bottom: 20px; right: 20px; width: 50px; height: 50px; border-radius: 50%; background: #f1c40f; font-size: 24px; box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+
+<div class="container" id="main-content">
+    <h1>E-RECORD CAD</h1>
+    <div class="date-display" id="display-tanggal"></div>
+
+    <div style="text-align: center; margin-bottom: 10px;">
+        <input type="text" id="syarikat" placeholder="Nama Syarikat" style="border:none; border-bottom: 1px solid #ccc; text-align: center; width: 80%;">
+    </div>
+
+    <table id="payroll-table">
+        <thead>
+            <tr>
+                <th>Nama</th><th>Kadar</th><th>Jam</th><th>Pinjam</th><th>Gaji</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Baris akan diisi oleh JavaScript -->
+        </tbody>
+    </table>
+
+    <div class="summary">
+        <small>JUMLAH KESELURUHAN</small>
+        <div id="grand-total" style="font-size: 24px;">RM 0.00</div>
+    </div>
+
+    <div class="footer-label">@By Izul</div>
+</div>
+
+<!-- Controls -->
+<div class="btn-grid" style="max-width: 800px; margin: 15px auto;">
+    <button class="btn-save" onclick="simpanData()">💾 Simpan Tugas</button>
+    <button class="btn-open" onclick="muatData()">📂 Buka Tugas Terakhir</button>
+    <button class="btn-add" onclick="addRow()">➕ Tambah Pekerja</button>
+    <button class="btn-sheet" onclick="exportToCSV()">📊 Simpan ke CSV</button>
+    <button class="btn-img" onclick="exportJPG()">🖼️ Simpan Gambar</button>
+    <button class="btn-reset" onclick="resetData()">🔄 Reset Semua</button>
+</div>
+
+<!-- Calculator -->
+<div id="calc-container">
+    <input type="text" id="calc-display" readonly>
+    <div class="calc-btns">
+        <button onclick="appendToCalc('7')">7</button><button onclick="appendToCalc('8')">8</button><button onclick="appendToCalc('9')">9</button><button onclick="appendToCalc('/')">/</button>
+        <button onclick="appendToCalc('4')">4</button><button onclick="appendToCalc('5')">5</button><button onclick="appendToCalc('6')">6</button><button onclick="appendToCalc('*')">*</button>
+        <button onclick="appendToCalc('1')">1</button><button onclick="appendToCalc('2')">2</button><button onclick="appendToCalc('3')">3</button><button onclick="appendToCalc('-')">-</button>
+        <button onclick="clearCalc()">C</button><button onclick="appendToCalc('0')">0</button><button onclick="solveCalc()">=</button><button onclick="appendToCalc('+')">+</button>
+    </div>
+</div>
+<button id="float-calc-trigger" onclick="toggleCalc()">🖩</button>
+
+<script>
+    // Inisialisasi Tanggal
+    const d = new Date();
+    const bulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    document.getElementById("display-tanggal").innerHTML = d.getDate() + " " + bulan[d.getMonth()] + " " + d.getFullYear();
+
+    // Fungsi Tambah Baris
+    function addRow(nama='', rate='', hours='', loan='') {
+        const tbody = document.querySelector('#payroll-table tbody');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td data-label="Pekerja"><input type="text" class="nama" value="${nama}" placeholder="Nama"></td>
+            <td data-label="Kadar (8j)"><input type="number" class="rate" value="${rate}" oninput="kira()"></td>
+            <td data-label="Jam Kerja"><input type="number" class="hours" value="${hours}" oninput="kira()"></td>
+            <td data-label="Pinjaman"><input type="number" class="loan" value="${loan}" oninput="kira()"></td>
+            <td data-label="Gaji Bersih" class="net" style="font-weight: bold; color:green;">RM 0.00</td>
+        `;
+        tbody.appendChild(tr);
+        kira();
+    }
+
+    // Fungsi Hitung Gaji
+    function kira() {
+        let totalAll = 0;
+        document.querySelectorAll('#payroll-table tbody tr').forEach(row => {
+            let r = parseFloat(row.querySelector('.rate').value) || 0;
+            let h = parseFloat(row.querySelector('.hours').value) || 0;
+            let l = parseFloat(row.querySelector('.loan').value) || 0;
+            let g = ((h / 8) * r) - l;
+            row.querySelector('.net').innerText = "RM " + g.toFixed(2);
+            row.querySelector('.net').dataset.val = g;
+            totalAll += g;
+        });
+        document.getElementById('grand-total').innerText = "RM " + totalAll.toFixed(2);
+    }
+
+    // LOGIKA PENYIMPANAN (LocalStorage)
+    function simpanData() {
+        const dataPekerja = [];
+        document.querySelectorAll('#payroll-table tbody tr').forEach(row => {
+            dataPekerja.push({
+                nama: row.querySelector('.nama').value,
+                rate: row.querySelector('.rate').value,
+                hours: row.querySelector('.hours').value,
+                loan: row.querySelector('.loan').value
+            });
+        });
+        const appData = {
+            syarikat: document.getElementById('syarikat').value,
+            pekerja: dataPekerja
+        };
+        localStorage.setItem('tugas_terakhir', JSON.stringify(appData));
+        alert("Tugas berjaya disimpan!");
+    }
+
+    function muatData() {
+        const savedData = localStorage.getItem('tugas_terakhir');
+        if (!savedData) {
+            alert("Tiada data tersimpan.");
+            return;
+        }
+        const data = JSON.parse(savedData);
+        document.getElementById('syarikat').value = data.syarikat;
+        const tbody = document.querySelector('#payroll-table tbody');
+        tbody.innerHTML = ''; // Bersihkan tabel lama
+        data.pekerja.forEach(p => addRow(p.nama, p.rate, p.hours, p.loan));
+        alert("Tugas terakhir berjaya dimuatkan.");
+    }
+
+    function resetData() {
+        if(confirm("Padam semua data?")) {
+            localStorage.removeItem('tugas_terakhir');
+            location.reload();
+        }
+    }
+
+    // Export & Kalkulator (Sama seperti sebelumnya)
+    function exportToCSV() {
+        let syarikat = document.getElementById('syarikat').value || "Rekod_Gaji";
+        let csv = "Nama,Kadar,Jam,Pinjaman,Gaji Bersih\n";
+        document.querySelectorAll('#payroll-table tbody tr').forEach(row => {
+            csv += `${row.querySelector('.nama').value},${row.querySelector('.rate').value},${row.querySelector('.hours').value},${row.querySelector('.loan').value},${row.querySelector('.net').dataset.val}\n`;
+        });
+        let blob = new Blob([csv], { type: 'text/csv' });
+        let url = window.URL.createObjectURL(blob);
+        let a = document.createElement('a');
+        a.href = url; a.download = `${syarikat}.csv`; a.click();
+    }
+
+    async function exportJPG() {
+        const canvas = await html2canvas(document.getElementById('main-content'));
+        const link = document.createElement('a');
+        link.download = 'Gaji_BangIzul.jpg';
+        link.href = canvas.toDataURL();
+        link.click();
+    }
+
+    function toggleCalc() {
+        let c = document.getElementById('calc-container');
+        c.style.display = (c.style.display === 'none' || c.style.display === '') ? 'block' : 'none';
+    }
+    function appendToCalc(val) { document.getElementById('calc-display').value += val; }
+    function clearCalc() { document.getElementById('calc-display').value = ''; }
+    function solveCalc() {
+        try { document.getElementById('calc-display').value = eval(document.getElementById('calc-display').value); }
+        catch { document.getElementById('calc-display').value = 'Error'; }
+    }
+
+    // Jalankan satu baris kosong saat pertama kali buka
+    window.onload = () => {
+        const savedData = localStorage.getItem('tugas_terakhir');
+        if (!savedData) addRow();
+        else muatData(); // Otomatis muat jika ada data
+    };
+</script>
+
+</body>
+</html>
